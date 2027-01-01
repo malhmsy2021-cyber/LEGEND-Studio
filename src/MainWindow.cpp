@@ -84,11 +84,11 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     sceneLayout->addLayout(sceneActions);
     grid->addWidget(makePanel("SCENES", sceneBody), 0, 0);
 
-    QSettings settings("LEGEND", "Studio");
     const auto profileKey = [profile]() {
         return QString("profiles/%1/scenes").arg(profile->currentText());
     };
-    const auto saveScenes = [scenes, &settings, profileKey]() {
+    const auto saveScenes = [scenes, profileKey]() {
+        QSettings settings("LEGEND", "Studio");
         QStringList names;
         for (int i = 0; i < scenes->count(); ++i)
             names << scenes->item(i)->text();
@@ -96,7 +96,8 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         settings.setValue(QString("profiles/%1/selectedScene").arg(profileKey().section('/', 1, 1)),
                           scenes->currentRow());
     };
-    const auto loadScenes = [scenes, &settings, profileKey]() {
+    const auto loadScenes = [scenes, profileKey]() {
+        QSettings settings("LEGEND", "Studio");
         const QStringList defaults = {"Starting Soon", "Gameplay", "Just Chatting", "BRB", "Ending"};
         const QStringList names = settings.value(profileKey(), defaults).toStringList();
         scenes->clear();
@@ -112,7 +113,6 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
         loadScenes();
     });
     QObject::connect(scenes, &QListWidget::itemChanged, central, [saveScenes]() { saveScenes(); });
-    QObject::connect(scenes, &QListWidget::currentRowChanged, central, [saveScenes]() { saveScenes(); });
     QObject::connect(addScene, &QPushButton::clicked, central, [scenes, saveScenes]() {
         bool accepted = false;
         const QString name = QInputDialog::getText(nullptr, "Add Scene", "Scene name:",
