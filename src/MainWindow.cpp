@@ -7,6 +7,9 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QListWidget>
+#include <QInputDialog>
+#include <QLineEdit>
+#include <QSettings>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QSlider>
@@ -73,8 +76,62 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent) {
     scenes->addItems({"Starting Soon", "Gameplay", "Just Chatting", "BRB", "Ending"});
     scenes->setCurrentRow(1);
     sceneLayout->addWidget(scenes, 1);
-    sceneLayout->addWidget(new QPushButton("+  Add Scene"));
+    auto *sceneActions = new QHBoxLayout;
+    auto *addScene = new QPushButton("+  Add Scene");
+    auto *removeScene = new QPushButton("Remove");
+    sceneActions->addWidget(addScene);
+    sceneActions->addWidget(removeScene);
+    sceneLayout->addLayout(sceneActions);
     grid->addWidget(makePanel("SCENES", sceneBody), 0, 0);
+
+    QSettings settings("LEGEND", "Studio");
+    const auto profileKey = [profile]() {
+        return QString("profiles/%1/scenes").arg(profile->currentText());
+    };
+    const auto saveScenes = [scenes, &settings, profileKey]() {
+        QStringList names;
+        for (int i = 0; i < scenes->count(); ++i)
+            names << scenes->item(i)->text();
+        settings.setValue(profileKey(), names);
+        settings.setValue(QString("profiles/%1/selectedScene").arg(profileKey().section('/', 1, 1)),
+                          scenes->currentRow());
+    };
+    const auto loadScenes = [scenes, &settings, profileKey]() {
+        const QStringList defaults = {"Starting Soon", "Gameplay", "Just Chatting", "BRB", "Ending"};
+        const QStringList names = settings.value(profileKey(), defaults).toStringList();
+        scenes->clear();
+        scenes->addItems(names);
+        const QString selectedKey = QString("profiles/%1/selectedScene").arg(profileKey().section('/', 1, 1));
+        const int selected = settings.value(selectedKey, 1).toInt();
+        if (scenes->count() > 0)
+            scenes->setCurrentRow(qBound(0, selected, scenes->count() - 1));
+    };
+    loadScenes();
+    QObject::connect(profile, &QComboBox::currentTextChanged, central, [saveScenes, loadScenes]() {
+        saveScenes();
+        loadScenes();
+    });
+    QObject::connect(scenes, &QListWidget::itemChanged, central, [saveScenes]() { saveScenes(); });
+    QObject::connect(scenes, &QListWidget::currentRowChanged, central, [saveScenes]() { saveScenes(); });
+    QObject::connect(addScene, &QPushButton::clicked, central, [scenes, saveScenes]() {
+        bool accepted = false;
+        const QString name = QInputDialog::getText(nullptr, "Add Scene", "Scene name:",
+                                                   QLineEdit::Normal, QString(), &accepted).trimmed();
+        if (accepted && !name.isEmpty()) {
+            scenes->addItem(name);
+            scenes->setCurrentRow(scenes->count() - 1);
+            saveScenes();
+        }
+    });
+    QObject::connect(removeScene, &QPushButton::clicked, central, [scenes, saveScenes]() {
+        const int row = scenes->currentRow();
+        if (row >= 0) {
+            delete scenes->takeItem(row);
+            if (scenes->count() > 0)
+                scenes->setCurrentRow(qMin(row, scenes->count() - 1));
+            saveScenes();
+        }
+    });
 
     auto *previewBody = new QWidget;
     auto *previewLayout = new QVBoxLayout(previewBody);
