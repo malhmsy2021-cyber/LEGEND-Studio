@@ -1,0 +1,8 @@
+build/
+package/
+*.user
+*.suo
+*.pdb
+*.ilk
+.env
+secrets.json
